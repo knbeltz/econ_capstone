@@ -1,0 +1,256 @@
+"""Build the country-month panel from the local GEM, FRED, and FF4 files."""
+
+import posixpath
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+
+# Resolve paths relative to this script so they work from any working directory.
+DATA_DIR = Path(__file__).resolve().parent
+OUTPUT_DIR = DATA_DIR / "data_output"
+GEM_DIR = OUTPUT_DIR / "gem_output"
+FRED_FILE = OUTPUT_DIR / "fred_output" / "fred_monthly.csv"
+FF4_FILE = DATA_DIR / "FF4_shocks_data.xlsx"
+PANEL_FILE = OUTPUT_DIR / "monthly_panel.csv"
+
+# Excel uses this XML namespace for elements such as sheets, rows, and cells.
+# The short prefix "m" lets us search for tags such as "m:row" below.
+NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+
+# Rename the World Bank indicator codes to names used throughout the panel.
+GEM_COLUMNS = {
+    "DPANUSSPB": "nominal_fx",
+    "IPTOTSAKD": "industrial_production",
+    "CPTOTSAXN": "domestic_cpi",
+}
+GEM_US_CPI = "US CPI Indicator"
+
+# Each entry maps an input column to its new natural-log column.
+LOG_COLUMNS = {
+    "real_fx": "log_real_fx",
+    "nominal_fx": "log_nominal_fx",
+    "industrial_production": "log_ip",
+    "domestic_cpi": "log_domestic_cpi",
+    GEM_US_CPI: "log_gem_us_cpi",
+    "us_cpi": "log_us_cpi",
+    "us_pce_nominal": "us_log_pce_nominal",
+    "us_pce_real": "us_log_pce_real",
+    "us_industrial_production": "us_log_ip",
+}
+
+
+def gem_output():
+    """Load the EME observations and attach GEM's U.S. CPI by month."""
+    countries = pd.read_csv(GEM_DIR / "gem_monthly_2000_2019.csv")
+    countries = countries.rename(columns=GEM_COLUMNS)
+
+    # Load only the date and CPI columns from the U.S. GEM file.
+    us_cpi = pd.read_csv(
+        GEM_DIR / "usa_cpi_monthly_2000_2019.csv",
+        usecols=["month", "CPTOTNSXN"],
+    ).rename(columns={"CPTOTNSXN": GEM_US_CPI})
+
+    # Many countries can share the same month on the left. The U.S. file
+    # must have at most one row per month so the merge cannot multiply rows.
+    # A left merge keeps EME rows even if the U.S. CPI is missing.
+    return countries.merge(us_cpi, how="left", on="month", validate="many_to_one")
+
+
+def fred_output():
+    """Load the monthly U.S. data and rename the FRED columns."""
+    fred = pd.read_csv(FRED_FILE)
+
+    # Accept either of the column names used in the source CSV.
+    real_pce_column = "PCE96" if "PCE96" in fred else "PCEC96"
+    cpi_column = "CPIUSCL" if "CPIUSCL" in fred else "CPIAUCSL"
+
+    return fred.rename(columns={
+        "FEDFUNDS": "us_federal_funds_rate",
+        "PCE": "us_pce_nominal",
+        real_pce_column: "us_pce_real",
+        cpi_column: "us_cpi",
+        "INDPRO": "us_industrial_production",
+    })
+
+
+def real_and_log(panel):
+    """Calculate the bilateral real exchange rate and add log columns."""
+    panel = panel.copy()
+
+    # A row is usable only when all three inputs are positive and finite.
+    # axis=1 checks across the three columns within each country-month row.
+    inputs = panel[["nominal_fx", GEM_US_CPI, "domestic_cpi"]]
+    valid = inputs.gt(0).all(axis=1) & np.isfinite(inputs).all(axis=1)
+
+    # With nominal FX quoted in local currency units per U.S. dollar,
+    # calculate real FX as nominal FX × U.S. CPI ÷ domestic CPI.
+    # .where(valid) replaces invalid inputs with missing values.
+    panel["real_fx"] = panel["nominal_fx"].where(valid) * (
+        panel[GEM_US_CPI].where(valid) / panel["domestic_cpi"].where(valid)
+    )
+
+    # Keep the original levels and add a separate log column for each.
+    # Mask invalid values before taking logs. These are log levels.
+    for source, target in LOG_COLUMNS.items():
+        if source in panel:
+            values = panel[source]
+            panel[target] = np.log(values.where(values.gt(0) & np.isfinite(values)))
+
+    return panel
+
+
+# Workbook reader adapted from the capstone's existing eme_pipeline.ff4 module.
+def read_events(path, sheet="Monetary Events"):
+    """Extract individual dates and FF4 surprises from the source workbook."""
+    # An .xlsx file is a ZIP archive containing XML files. The workbook
+    # XML lists the worksheet names and gives each sheet a relationship ID.
+    with zipfile.ZipFile(path) as archive:
+        book = ET.fromstring(archive.read("xl/workbook.xml"))
+        selected = next(
+            (s for s in book.findall("m:sheets/m:sheet", NS)
+             if s.attrib["name"] == sheet),
+            None,
+        )
+        if selected is None:
+            raise ValueError(f"Missing sheet: {sheet}")
+
+        # Look up the worksheet's actual XML path using its relationship ID.
+        rel_id = selected.attrib[
+            "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+        ]
+        relationships = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+        target = next(r.attrib["Target"] for r in relationships if r.attrib["Id"] == rel_id)
+        member = (
+            target.lstrip("/")
+            if target.startswith("/")
+            else posixpath.normpath("xl/" + target)
+        )
+
+        # Excel sometimes stores text once in a shared string table.
+        # A cell can then point to the text by its position in this list.
+        strings = []
+        if "xl/sharedStrings.xml" in archive.namelist():
+            shared = ET.fromstring(archive.read("xl/sharedStrings.xml"))
+            strings = ["".join(s.itertext()) for s in shared.findall("m:si", NS)]
+
+        def value(cell):
+            """Decode the text or number stored in one Excel cell."""
+            if cell.find("m:f", NS) is not None:
+                raise ValueError("Formula in source Date/FF4 cell")
+
+            # Some strings are stored directly inside the cell.
+            if cell.attrib.get("t") == "inlineStr":
+                return "".join(cell.find("m:is", NS).itertext())
+
+            stored = cell.find("m:v", NS)
+            if stored is None:
+                return None
+            if cell.attrib.get("t") == "s":
+                return strings[int(stored.text)]
+            return stored.text
+
+        rows = ET.fromstring(archive.read(member)).findall("m:sheetData/m:row", NS)
+
+        # Map the first row's header text to the Excel column letter.
+        # For example, if A1 contains "Date", headers["Date"] becomes "A".
+        headers = {
+            value(cell): "".join(filter(str.isalpha, cell.attrib["r"]))
+            for cell in rows[0]
+        }
+        date_column, ff4_column = headers["Date"], headers["FF4"]
+
+        # Excel stores dates as day counts. The workbook setting tells us
+        # which date origin to use when converting those numbers.
+        properties = book.find("m:workbookPr", NS)
+        uses_1904 = properties is not None and properties.get("date1904") in ("1", "true")
+        origin = "1904-01-01" if uses_1904 else "1899-12-30"
+
+        records = []
+        for row in rows[1:]:
+            cells = {
+                "".join(filter(str.isalpha, cell.attrib["r"])): cell
+                for cell in row
+            }
+            raw_date = value(cells[date_column]) if date_column in cells else None
+            if raw_date is None:
+                continue
+
+            event_date = pd.to_datetime(float(raw_date), unit="D", origin=origin)
+            raw_ff4 = value(cells[ff4_column]) if ff4_column in cells else None
+
+            # Keep dated events with missing FF4 values. The monthly step
+            # needs those rows to detect months with incomplete shock data.
+            records.append((
+                event_date.strftime("%Y-%m-%d"),
+                float(raw_ff4) if raw_ff4 is not None else np.nan,
+            ))
+
+    events = pd.DataFrame(records, columns=["date", "ff4_change_pp"])
+    if events["date"].duplicated().any():
+        raise ValueError("Duplicate event dates")
+    if np.isinf(events["ff4_change_pp"]).any():
+        raise ValueError("Nonfinite FF4 value")
+
+    return events.sort_values("date").reset_index(drop=True)
+
+
+def monthly_ff4(events, months):
+    """Aggregate event-level FF4 surprises to the panel's monthly dates."""
+    first, last = months.min(), months.max()
+
+    # Include one month before the panel starts so .diff() can calculate
+    # the first panel month's change using the preceding month's total.
+    calendar = pd.period_range(first - 1, last, freq="M")
+
+    # Convert each event date to its month, then group FF4 observations by month.
+    event_months = pd.to_datetime(events["date"]).dt.to_period("M")
+    grouped = events["ff4_change_pp"].groupby(event_months)
+
+    # .size() counts every dated event. .count() counts events with an FF4 value.
+    counts = grouped.size().reindex(calendar, fill_value=0)
+    observed = grouped.count().reindex(calendar, fill_value=0)
+
+    # Sum the surprises within each month. Use zero for months with no
+    # listed events and a missing total if any listed event lacks an FF4 value.
+    totals = grouped.sum(min_count=1).reindex(calendar)
+    totals = totals.mask(counts.eq(0), 0).mask(observed.lt(counts))
+
+    result = pd.DataFrame({
+        "us_ff4_monthly_change_pp": totals,
+        "us_ff4_mom_change_pp": totals.diff(),  # This month's sum minus last month's.
+        "us_ff4_event_count": counts,
+        "us_ff4_observed_event_count": observed,
+    }).reindex(months.unique().sort_values())
+
+    # Put the month in a regular YYYY-MM column for the final merge.
+    result.insert(0, "month", result.index.astype(str))
+    return result.reset_index(drop=True)
+
+
+def build_panel():
+    """Combine the GEM, FRED, and FF4 data into one country-month panel."""
+    gem = gem_output()
+
+    # Each country should contribute at most one row for a given month.
+    if gem.duplicated(["country_code", "month"]).any():
+        raise ValueError("GEM contains duplicate country-month rows.")
+
+    # Every country in a given month gets the same U.S. observations.
+    panel = gem.merge(fred_output(), how="left", on="month", validate="many_to_one")
+    panel = real_and_log(panel)
+
+    # Aggregate the workbook to one row per month before merging.
+    panel_months = pd.PeriodIndex(panel["month"], freq="M")
+    ff4 = monthly_ff4(read_events(FF4_FILE), panel_months)
+    return panel.merge(ff4, how="left", on="month", validate="many_to_one")
+
+
+if __name__ == "__main__":
+    # Build and write the panel when this file is run directly.
+    panel = build_panel()
+    panel.to_csv(PANEL_FILE, index=False)
+    print(f"Wrote {len(panel):,} country-month rows to {PANEL_FILE}")

@@ -1,0 +1,6 @@
+series_id,expected_months,available_months,missing_months,first_available,last_available
+FEDFUNDS,240,240,0,2000-01,2019-12
+PCE,240,240,0,2000-01,2019-12
+PCEC96,240,156,84,2007-01,2019-12
+INDPRO,240,240,0,2000-01,2019-12
+CPIAUCSL,240,240,0,2000-01,2019-12
