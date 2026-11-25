@@ -1,10 +1,9 @@
-"""Build the country-month panel from the local GEM, FRED, and FF4 files."""
+"""Build the country-month panel from local GEM, FRED, FF4, BCRP, and IMF files."""
 
 import posixpath
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
@@ -15,6 +14,8 @@ OUTPUT_DIR = DATA_DIR / "data_output"
 GEM_DIR = OUTPUT_DIR / "gem_output"
 FRED_FILE = OUTPUT_DIR / "fred_output" / "fred_monthly.csv"
 FF4_FILE = DATA_DIR / "FF4_shocks_data.xlsx"
+BCRP_FILE = OUTPUT_DIR / "bcrp_output" / "embig_monthly_2000_2019.csv"
+IMF_DIR = OUTPUT_DIR / "imf_output"
 PANEL_FILE = OUTPUT_DIR / "monthly_panel.csv"
 
 # Excel uses this XML namespace for elements such as sheets, rows, and cells.
@@ -40,6 +41,9 @@ LOG_COLUMNS = {
     "us_pce_nominal": "us_log_pce_nominal",
     "us_pce_real": "us_log_pce_real",
     "us_industrial_production": "us_log_ip",
+    "embig_spread_bps": "log_embig_spread_bps",
+    "imf_tbill_yield_pct": "log_imf_tbill_yield_pct",
+    "imf_government_bond_yield_pct": "log_imf_government_bond_yield_pct",
 }
 
 
@@ -75,6 +79,34 @@ def fred_output():
         cpi_column: "us_cpi",
         "INDPRO": "us_industrial_production",
     })
+
+
+def bcrp_output():
+    """Reshape monthly EMBIG spreads from country columns to country-month rows."""
+    return pd.read_csv(BCRP_FILE).rename(columns={"date": "month"}).melt(
+        id_vars="month", var_name="country", value_name="embig_spread_bps"
+    )
+
+
+def imf_output():
+    """Load IMF yields in percent per annum and fill gaps from the older extract."""
+    keys = ["country_code", "month"]
+    indicators = {
+        "GSTBILY_RT_PT_A_PT": "imf_tbill_yield_pct",
+        "S13BOND_RT_PT_A_PT": "imf_government_bond_yield_pct",
+    }
+    yields = pd.read_csv(
+        IMF_DIR / "imf_yields_monthly_2000_2019.csv",
+        usecols=[*keys, *indicators],
+    ).set_index(keys, verify_integrity=True)
+
+    # The older file's header identifies a government bond yield.
+    bond_code = "S13BOND_RT_PT_A_PT"
+    older_bond_yields = pd.read_csv(
+        IMF_DIR / "imf_tbill_monthly_2000_2019.csv",
+        usecols=[*keys, bond_code],
+    ).set_index(keys, verify_integrity=True)
+    return yields.combine_first(older_bond_yields).rename(columns=indicators).reset_index()
 
 
 def real_and_log(panel):
@@ -232,7 +264,7 @@ def monthly_ff4(events, months):
 
 
 def build_panel():
-    """Combine the GEM, FRED, and FF4 data into one country-month panel."""
+    """Combine domestic and U.S. series on the GEM country-month panel."""
     gem = gem_output()
 
     # Each country should contribute at most one row for a given month.
@@ -241,12 +273,18 @@ def build_panel():
 
     # Every country in a given month gets the same U.S. observations.
     panel = gem.merge(fred_output(), how="left", on="month", validate="many_to_one")
-    panel = real_and_log(panel)
 
     # Aggregate the workbook to one row per month before merging.
     panel_months = pd.PeriodIndex(panel["month"], freq="M")
     ff4 = monthly_ff4(read_events(FF4_FILE), panel_months)
-    return panel.merge(ff4, how="left", on="month", validate="many_to_one")
+    panel = panel.merge(ff4, how="left", on="month", validate="many_to_one")
+    panel = panel.merge(
+        bcrp_output(), how="left", on=["country", "month"], validate="one_to_one"
+    )
+    panel = panel.merge(
+        imf_output(), how="left", on=["country_code", "month"], validate="one_to_one"
+    )
+    return real_and_log(panel)
 
 
 if __name__ == "__main__":
