@@ -1,4 +1,4 @@
-"""Build the country-month panel from local GEM, FRED, FF4, BCRP, and IMF files."""
+"""Build the country-month panel from local GEM, FRED, monetary shocks, BCRP, and IMF files."""
 
 import posixpath
 import xml.etree.ElementTree as ET
@@ -136,8 +136,8 @@ def real_and_log(panel):
 
 
 # Workbook reader adapted from the capstone's existing eme_pipeline.ff4 module.
-def read_events(path, sheet="Monetary Events"):
-    """Extract individual dates and FF4 surprises from the source workbook."""
+def read_events(path, sheet="Monetary Events", *, series="FF4"):
+    """Extract individual dates and surprises for a series in the source workbook."""
     # An .xlsx file is a ZIP archive containing XML files. The workbook
     # XML lists the worksheet names and gives each sheet a relationship ID.
     with zipfile.ZipFile(path) as archive:
@@ -172,7 +172,7 @@ def read_events(path, sheet="Monetary Events"):
         def value(cell):
             """Decode the text or number stored in one Excel cell."""
             if cell.find("m:f", NS) is not None:
-                raise ValueError("Formula in source Date/FF4 cell")
+                raise ValueError(f"Formula in source Date/{series} cell")
 
             # Some strings are stored directly inside the cell.
             if cell.attrib.get("t") == "inlineStr":
@@ -193,7 +193,7 @@ def read_events(path, sheet="Monetary Events"):
             value(cell): "".join(filter(str.isalpha, cell.attrib["r"]))
             for cell in rows[0]
         }
-        date_column, ff4_column = headers["Date"], headers["FF4"]
+        date_column, shock_column = headers["Date"], headers[series]
 
         # Excel stores dates as day counts. The workbook setting tells us
         # which date origin to use when converting those numbers.
@@ -212,50 +212,57 @@ def read_events(path, sheet="Monetary Events"):
                 continue
 
             event_date = pd.to_datetime(float(raw_date), unit="D", origin=origin)
-            raw_ff4 = value(cells[ff4_column]) if ff4_column in cells else None
+            raw_shock = value(cells[shock_column]) if shock_column in cells else None
 
-            # Keep dated events with missing FF4 values. The monthly step
+            # Keep dated events with missing values. The monthly step
             # needs those rows to detect months with incomplete shock data.
             records.append((
                 event_date.strftime("%Y-%m-%d"),
-                float(raw_ff4) if raw_ff4 is not None else np.nan,
+                float(raw_shock) if raw_shock is not None else np.nan,
             ))
 
-    events = pd.DataFrame(records, columns=["date", "ff4_change_pp"])
+    change_column = f"{series.lower()}_change_pp"
+    events = pd.DataFrame(records, columns=["date", change_column])
     if events["date"].duplicated().any():
         raise ValueError("Duplicate event dates")
-    if np.isinf(events["ff4_change_pp"]).any():
-        raise ValueError("Nonfinite FF4 value")
+    if np.isinf(events[change_column]).any():
+        raise ValueError(f"Nonfinite {series} value")
 
     return events.sort_values("date").reset_index(drop=True)
 
 
 def monthly_ff4(events, months):
-    """Aggregate event-level FF4 surprises to the panel's monthly dates."""
+    """Aggregate FF4 surprises using the shared monthly shock calculation."""
+    return monthly_shock(events, months, series="FF4")
+
+
+def monthly_shock(events, months, *, series):
+    """Aggregate event-level surprises to the panel's monthly dates."""
     first, last = months.min(), months.max()
+    series_key = series.lower()
 
     # Include one month before the panel starts so .diff() can calculate
     # the first panel month's change using the preceding month's total.
     calendar = pd.period_range(first - 1, last, freq="M")
 
-    # Convert each event date to its month, then group FF4 observations by month.
+    # Convert each event date to its month, then group observations by month.
     event_months = pd.to_datetime(events["date"]).dt.to_period("M")
-    grouped = events["ff4_change_pp"].groupby(event_months)
+    grouped = events[f"{series_key}_change_pp"].groupby(event_months)
 
-    # .size() counts every dated event. .count() counts events with an FF4 value.
+    # .size() counts every dated event. .count() counts events with a shock value.
     counts = grouped.size().reindex(calendar, fill_value=0)
     observed = grouped.count().reindex(calendar, fill_value=0)
 
     # Sum the surprises within each month. Use zero for months with no
-    # listed events and a missing total if any listed event lacks an FF4 value.
+    # listed events and a missing total if any listed event lacks a shock value.
     totals = grouped.sum(min_count=1).reindex(calendar)
     totals = totals.mask(counts.eq(0), 0).mask(observed.lt(counts))
 
     result = pd.DataFrame({
-        "us_ff4_monthly_change_pp": totals,
-        "us_ff4_mom_change_pp": totals.diff(),  # This month's sum minus last month's.
-        "us_ff4_event_count": counts,
-        "us_ff4_observed_event_count": observed,
+        f"us_{series_key}_monthly_change_pp": totals,
+        f"us_{series_key}_mom_change_pp": totals.diff(),  # This month's sum minus last month's.
+        f"us_{series_key}_event_count": counts,
+        f"us_{series_key}_observed_event_count": observed,
     }).reindex(months.unique().sort_values())
 
     # Put the month in a regular YYYY-MM column for the final merge.
@@ -284,7 +291,9 @@ def build_panel():
     panel = panel.merge(
         imf_output(), how="left", on=["country_code", "month"], validate="one_to_one"
     )
-    return real_and_log(panel)
+    panel = real_and_log(panel)
+    ff1 = monthly_shock(read_events(FF4_FILE, series="FF1"), panel_months, series="FF1")
+    return panel.merge(ff1, how="left", on="month", validate="many_to_one")
 
 
 if __name__ == "__main__":
