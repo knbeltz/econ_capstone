@@ -1,0 +1,7 @@
+iso3,specification,first,last,months,status
+ZAF,7 variables,2001-02,2005-12,59.0,"review: us_federal_funds_rate, log_domestic_cpi"
+TUR,,,,,No complete observations
+POL,7 variables,2001-02,2005-12,59.0,review: us_federal_funds_rate
+MYS,7 variables,2001-02,2005-12,59.0,"review: us_federal_funds_rate, log_domestic_cpi, log_imf_government_bond_yield_pct"
+PHL,,,,,Internal missing months: choose a documented contiguous sample
+THA,7 variables,2001-02,2005-12,59.0,review: us_federal_funds_rate

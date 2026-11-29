@@ -292,8 +292,15 @@ def build_panel():
         imf_output(), how="left", on=["country_code", "month"], validate="one_to_one"
     )
     panel = real_and_log(panel)
+    ed4 = monthly_shock(read_events(FF4_FILE, series="ED4"), panel_months, series="ED4")
     ff1 = monthly_shock(read_events(FF4_FILE, series="FF1"), panel_months, series="FF1")
-    return panel.merge(ff1, how="left", on="month", validate="many_to_one")
+
+    return (
+    panel
+    .merge(ff1, how="left", on="month", validate="many_to_one")
+    .merge(ed4, how="left", on="month", validate="many_to_one")
+    )
+ 
 
 
 if __name__ == "__main__":

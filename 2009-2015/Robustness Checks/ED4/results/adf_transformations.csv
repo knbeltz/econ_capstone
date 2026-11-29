@@ -1,0 +1,36 @@
+iso3,variable,ADF_pvalue_level,transformation,ADF_pvalue_final,reject_unit_root_5pct
+BRA,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+BRA,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+BRA,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+BRA,log_real_fx,0.11357901152221878,first difference,2.5744836095429407e-06,True
+BRA,log_ip,0.0036705444391968265,level,0.0026600152548251223,True
+BRA,log_domestic_cpi,0.9964976701393151,first difference,1.6042073145936106e-05,True
+BRA,log_embig_spread_bps,0.01203305591921852,level,0.0027969100652007776,True
+MEX,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+MEX,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+MEX,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+MEX,log_real_fx,0.001989051305844796,level,0.0013062968883358604,True
+MEX,log_ip,0.5598415140410211,first difference,0.006781488248997012,True
+MEX,log_domestic_cpi,0.9775834690155798,first difference,4.36398286396024e-08,True
+MEX,log_embig_spread_bps,0.01821280977897437,level,0.017684059143603718,True
+CHL,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+CHL,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+CHL,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+CHL,log_real_fx,0.26895897504433197,first difference,3.6015738292214484e-09,True
+CHL,log_ip,0.545756744571074,first difference,1.6905290740312778e-25,True
+CHL,log_domestic_cpi,0.9990315344180677,first difference,1.046429997119171e-09,True
+CHL,log_embig_spread_bps,0.024260093530455853,level,0.11146250413115438,False
+COL,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+COL,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+COL,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+COL,log_real_fx,0.49368304811203967,first difference,0.4090622686488065,False
+COL,log_ip,0.44946279431940855,first difference,3.280001540171262e-13,True
+COL,log_domestic_cpi,0.986539347134968,first difference,2.0895429806334226e-07,True
+COL,log_embig_spread_bps,0.009416943549985615,level,0.006329855962679599,True
+PER,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+PER,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+PER,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+PER,log_real_fx,0.005075136743852933,level,0.0786487328862081,False
+PER,log_ip,0.12864483147750877,first difference,0.04443557015059256,True
+PER,log_domestic_cpi,0.9984080680173811,first difference,2.632512330597898e-06,True
+PER,log_embig_spread_bps,0.005905362428551927,level,0.007247166369968733,True
