@@ -1,0 +1,29 @@
+iso3,variable,ADF_pvalue_level,transformation,ADF_pvalue_final,reject_unit_root_5pct
+ZAF,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+ZAF,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+ZAF,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+ZAF,log_real_fx,0.8892997423304619,first difference,5.175037272766545e-07,True
+ZAF,log_ip,0.0007574867605264221,level,0.001273609727289126,True
+ZAF,log_domestic_cpi,0.9695590581760943,first difference,6.535695586971379e-10,True
+ZAF,log_imf_government_bond_yield_pct,0.278766676146315,first difference,1.7739093206743995e-11,True
+POL,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+POL,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+POL,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+POL,log_real_fx,0.027305981233533394,level,0.05643493779983758,False
+POL,log_ip,0.21028164888421702,first difference,3.0936754617291275e-12,True
+POL,log_domestic_cpi,0.3724436066899979,first difference,0.1738568577045883,False
+POL,log_imf_government_bond_yield_pct,0.9839915093817392,first difference,5.361170088413681e-08,True
+MYS,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+MYS,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+MYS,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+MYS,log_real_fx,0.12179264022029151,first difference,6.3460457531145525e-09,True
+MYS,log_ip,0.8325853700428567,first difference,1.540636365138063e-06,True
+MYS,log_domestic_cpi,0.981589377284892,first difference,0.00018216091857873386,True
+MYS,log_imf_government_bond_yield_pct,0.005883694455809486,level,0.25915798985992505,False
+THA,us_federal_funds_rate,0.09352588328117328,first difference,6.8975036623530205e-15,True
+THA,us_log_pce_nominal,0.9903431100044803,first difference,1.1798201477966619e-14,True
+THA,us_log_ip,0.8848819462656926,first difference,2.579081114618455e-08,True
+THA,log_real_fx,0.07559866773851101,first difference,3.267376813593088e-07,True
+THA,log_ip,0.0009072698508936979,level,0.00016138687290218756,True
+THA,log_domestic_cpi,0.0618901046134476,first difference,0.7971271664369551,False
+THA,log_imf_government_bond_yield_pct,0.1869266189743703,first difference,3.6680408813995844e-11,True

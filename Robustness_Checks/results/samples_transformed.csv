@@ -1,7 +1,0 @@
-iso3,specification,first,last,months,status
-ZAF,7 variables,2000-02,2019-12,239.0,all ADF tests reject unit root
-TUR,,,,,No complete observations
-POL,7 variables,2001-02,2019-12,227.0,all ADF tests reject unit root
-MYS,7 variables,2000-02,2019-12,239.0,all ADF tests reject unit root
-PHL,,,,,Internal missing months: choose a documented contiguous sample
-THA,7 variables,2000-02,2019-12,239.0,all ADF tests reject unit root

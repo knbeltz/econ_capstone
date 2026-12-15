@@ -1,6 +1,7 @@
 iso3,specification,first,last,months,status
-BRA,7 variables,2009-02,2014-12,71,all ADF tests reject unit root
-MEX,7 variables,2009-02,2014-12,71,all ADF tests reject unit root
-CHL,7 variables,2009-02,2014-12,71,review: log_embig_spread_bps
-COL,7 variables,2009-02,2014-12,71,review: log_real_fx
-PER,7 variables,2009-02,2014-12,71,review: log_real_fx
+ZAF,7 variables,2009-02,2014-12,71.0,all ADF tests reject unit root
+TUR,,,,,No complete observations
+POL,7 variables,2009-02,2014-12,71.0,"review: log_real_fx, log_domestic_cpi"
+MYS,7 variables,2009-02,2014-12,71.0,review: log_imf_government_bond_yield_pct
+PHL,,,,,Only 1 complete months; below configured minimum 30
+THA,7 variables,2009-02,2014-12,71.0,review: log_domestic_cpi

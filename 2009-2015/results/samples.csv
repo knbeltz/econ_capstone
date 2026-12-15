@@ -1,6 +1,7 @@
 iso3,specification,first,last,months,status
-BRA,7 variables,2009-01,2014-12,72,eligible
-MEX,7 variables,2009-01,2014-12,72,eligible
-CHL,7 variables,2009-01,2014-12,72,eligible
-COL,7 variables,2009-01,2014-12,72,eligible
-PER,7 variables,2009-01,2014-12,72,eligible
+ZAF,7 variables,2009-01,2014-12,72.0,eligible
+TUR,7 variables,,,,No complete observations
+POL,7 variables,2009-01,2014-12,72.0,eligible
+MYS,7 variables,2009-01,2014-12,72.0,eligible
+PHL,7 variables,,,,Only 1 complete months; below configured minimum 30
+THA,7 variables,2009-01,2014-12,72.0,eligible
